@@ -1,0 +1,39 @@
+name: Keepalive
+
+on:
+  schedule:
+    - cron: '17 4 1,15 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Refresh active workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Checking active workflows..."
+
+          workflows=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" \
+            --jq '.workflows[] | select(.state == "active") | .id')
+
+          for id in $workflows; do
+            echo "Refreshing workflow ID: $id"
+
+            gh api --method PUT \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/$id/enable"
+
+            echo "API request successful."
+          done
+
+          echo "Keepalive completed."
